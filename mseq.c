@@ -1,3 +1,4 @@
+#include <sys/file.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 
@@ -206,6 +207,15 @@ stdinmode()
 		snprintf(oldfile, sizeof oldfile, "%s.old", seqfile);
 		int fd = open(tmpfile, O_RDWR | O_EXCL | O_CREAT, 0666);
 		if (fd < 0) {
+			if (errno == EEXIST) {
+				fd = open(tmpfile, O_RDWR | O_CREAT, 0666);
+				if (!(fd < 0)) {
+					if (flock(fd, LOCK_EX | LOCK_NB) < 0)
+						goto nolock;
+					else
+						goto stolen;
+				}
+			}
 			fprintf(stderr,
 			    "mseq: Could not create temporary sequence file '%s': %s.\n",
 			    tmpfile, strerror(errno));
@@ -214,6 +224,15 @@ stdinmode()
 			    blaze822_home_file(""));
 			exit(2);
 		}
+		if (flock(fd, LOCK_EX | LOCK_NB) < 0) {
+nolock:
+			fprintf(stderr,
+			    "mseq: Could not lock temporary sequence file '%s': %s.\n",
+			    tmpfile, strerror(errno));
+			close(fd);
+			exit(2);
+		}
+stolen:
 		outfile = fdopen(fd, "w+");
 		if (!outfile) {
 			fprintf(stderr,
