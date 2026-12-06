@@ -21,6 +21,8 @@
 #include "blaze822.h"
 #include "xpledge.h"
 
+#define MAX_THREAD_DEPTH 10000
+
 static int vflag;
 static int pflag;
 static int rflag;
@@ -245,7 +247,7 @@ newest(struct container *c, int depth)
 {
 	time_t n = -1;
 
-	if (!c)
+	if (!c || depth > MAX_THREAD_DEPTH)
 		return n;
 
 	do {
@@ -306,6 +308,9 @@ find_roots()
 void
 prune_tree(struct container *c, int depth)
 {
+	if (depth > MAX_THREAD_DEPTH)
+		return;
+
 	do {
 		if (c->child)
 			prune_tree(c->child, depth+1);
@@ -322,12 +327,15 @@ prune_tree(struct container *c, int depth)
 }
 
 int
-alloptional(struct container *c)
+alloptional(struct container *c, int depth)
 {
+	if (depth > MAX_THREAD_DEPTH)
+		return 0;
+
 	do {
 		if (!c->optional && c->file)
 			return 0;
-		if (c->child && !alloptional(c->child))
+		if (c->child && !alloptional(c->child, depth+1))
 			return 0;
 	} while ((c = c->next));
 
@@ -356,6 +364,9 @@ reverse_dateorder(const void *a, const void *b)
 void
 sort_tree(struct container *c, int depth)
 {
+	if (depth > MAX_THREAD_DEPTH)
+		return;
+
 	if (c && c->child) {
 		struct container *r;
 		int i, j;
@@ -387,12 +398,17 @@ sort_tree(struct container *c, int depth)
 void
 print_tree(struct container *c, int depth)
 {
+	if (depth > MAX_THREAD_DEPTH) {
+		fprintf(stderr, "mthread: truncating display of too deep thread\n");
+		return;
+	}
+
 	do {
 		// skip toplevel threads when they are unresolved or all optional
 		// (or when -p is given, skip those subthreads)
 		if ((depth <= 1 || pflag) &&
 		    (c->optional || !c->file) &&
-		    (!c->child || alloptional(c->child)))
+		    (!c->child || alloptional(c->child, depth)))
 			continue;
 
 		if (depth >= 0) {
