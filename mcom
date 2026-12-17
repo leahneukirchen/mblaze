@@ -111,6 +111,7 @@ senthook=$(mhdr -h senthook "$MBLAZE/profile")
 defaultc=e
 
 hdrs=
+bnc=
 resume=
 noquote=
 case "$0" in
@@ -185,6 +186,7 @@ case "$0" in
 	;;
 *mbnc*)
 	hdr=
+	bnc=1
  	while [ $# -gt 0 ]; do
 		case "$1" in
 		--)
@@ -462,7 +464,7 @@ while :; do
 			;;
 		esac
 
-		if [ -s "$draftmime" ]; then
+		if [ -s "$draftmime" ] && [ -z "$bnc" ]; then
 			if [ "$draft" -ot "$draftmime" ] || [ "$automime" = 1 ]; then
 				stampdate "$draftmime"
 				if $sendmail <"$draftmime"; then
