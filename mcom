@@ -69,7 +69,11 @@ checksensible() {
 
 stripempty() {
 	tmp=$(mktemp -t mcom.XXXXXX)
-	msed 's/^[ \t]*$//d' "$1" >"$tmp"
+	if [ -n "$bnc" ]; then
+		sed -n ':head; /^[^ \t]*[ \t]*:[ \t]*$/d; /^$/b body; p; n; b head; :body p; n; b body;' <"$1" >"$tmp"
+	else
+		msed 's/^[ \t]*$//d' "$1" >"$tmp"
+	fi
 	mv "$tmp" "$1"
 }
 
